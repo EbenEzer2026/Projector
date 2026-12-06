@@ -109,6 +109,8 @@ public class Settings {
     private double bottomMargin = 0;
     private double leftMargin = 0;
     private boolean asPadding = true;
+    private boolean fadeTransition = false;
+    private int fadeDurationMillis = 300;
 
     protected Settings() {
         load();
@@ -345,6 +347,8 @@ public class Settings {
             writeDoubleToFile(bw, "bottomMargin", bottomMargin);
             writeDoubleToFile(bw, "leftMargin", leftMargin);
             writeBooleanToFile(bw, asPadding, "asPadding");
+            writeBooleanToFile(bw, fadeTransition, "fadeTransition");
+            writeIntToFile(bw, "fadeDurationMillis", fadeDurationMillis);
             bw.close();
         } catch (IOException e) {
             LOG.warn("There is some error on settings save!", e);
@@ -523,6 +527,8 @@ public class Settings {
             bottomMargin = getDoubleFromFile(br, bottomMargin);
             leftMargin = getDoubleFromFile(br, leftMargin);
             asPadding = getABoolean(br, asPadding);
+            fadeTransition = getABoolean(br, fadeTransition);
+            fadeDurationMillis = Math.max(0, getIntFromFile(br, fadeDurationMillis));
             br.close();
         } catch (IOException | NullPointerException | IllegalArgumentException e) {
             try {
@@ -1089,5 +1095,21 @@ public class Settings {
 
     public void setAsPadding(boolean asPadding) {
         this.asPadding = asPadding;
+    }
+
+    public boolean isFadeTransition() {
+        return fadeTransition;
+    }
+
+    public void setFadeTransition(boolean fadeTransition) {
+        this.fadeTransition = fadeTransition;
+    }
+
+    public int getFadeDurationMillis() {
+        return fadeDurationMillis;
+    }
+
+    public void setFadeDurationMillis(int fadeDurationMillis) {
+        this.fadeDurationMillis = Math.max(0, fadeDurationMillis);
     }
 }

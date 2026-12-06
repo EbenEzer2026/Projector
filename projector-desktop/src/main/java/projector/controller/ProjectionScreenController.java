@@ -3,20 +3,28 @@ package projector.controller;
 import com.bence.projector.common.dto.ProjectionDTO;
 import com.bence.projector.common.dto.SongVerseProjectionDTO;
 import com.bence.projector.common.model.SectionType;
+import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.ParallelTransition;
+import javafx.animation.Transition;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.effect.ColorAdjust;
 import javafx.scene.effect.Glow;
 import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.BackgroundFill;
@@ -43,10 +51,12 @@ import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.text.Font;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
+import javafx.scene.transform.Transform;
 import javafx.stage.Popup;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javafx.util.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import projector.MainDesktop;
@@ -85,6 +95,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -132,6 +143,12 @@ public class ProjectionScreenController {
     @FXML
     private MyTextFlow textFlow1;
     @FXML
+    private StackPane transitionStackPane;
+    @FXML
+    private ImageView fadeOutImageView;
+    @FXML
+    private BorderPane foregroundPane;
+    @FXML
     private BorderPane mainPane;
     @FXML
     private Pane pane;
@@ -176,6 +193,8 @@ public class ProjectionScreenController {
     private Monitor monitor;
     private MediaPlayer mediaPlayer;
     private Song nextScheduledSong;
+    private Transition activeCrossfadeTransition;
+    private FadeTransition activeBlankTransition;
 
     public static BackgroundImage getBackgroundImageByPath(String backgroundImagePath, int width, int height) {
         try {
@@ -387,13 +406,177 @@ public class ProjectionScreenController {
     }
 
     private void setBlankLocally(boolean isBlank) {
+        boolean stateChanged = this.isBlank != isBlank;
         this.isBlank = isBlank;
-        pane.setVisible(!isBlank);
-        pane1.setVisible(!isBlank);
-        blackCoverPane.setVisible(isBlank);
+        stopBlankTransition();
         setPaneBackground(Color.BLACK, blackCoverPane);
+        if (stateChanged && isFadeEnabled() && blackCoverPane != null
+                && paneForPadding != null && paneForPadding.getWidth() > 0 && paneForPadding.getHeight() > 0) {
+            int durationMillis = projectionScreenSettings.getFadeDurationMillisI();
+            Duration duration = Duration.millis(durationMillis);
+            if (isBlank) {
+                blackCoverPane.setOpacity(0.0);
+                blackCoverPane.setVisible(true);
+                FadeTransition fadeInBlack = new FadeTransition(duration, blackCoverPane);
+                fadeInBlack.setFromValue(0.0);
+                fadeInBlack.setToValue(1.0);
+                fadeInBlack.setInterpolator(Interpolator.EASE_BOTH);
+                fadeInBlack.setOnFinished(event -> {
+                    if (activeBlankTransition == fadeInBlack) {
+                        pane.setVisible(false);
+                        pane1.setVisible(false);
+                        blackCoverPane.setOpacity(1.0);
+                        activeBlankTransition = null;
+                        onViewChanged();
+                    }
+                });
+                activeBlankTransition = fadeInBlack;
+                fadeInBlack.play();
+            } else {
+                pane.setVisible(true);
+                pane1.setVisible(true);
+                blackCoverPane.setOpacity(1.0);
+                blackCoverPane.setVisible(true);
+                FadeTransition fadeOutBlack = new FadeTransition(duration, blackCoverPane);
+                fadeOutBlack.setFromValue(1.0);
+                fadeOutBlack.setToValue(0.0);
+                fadeOutBlack.setInterpolator(Interpolator.EASE_BOTH);
+                fadeOutBlack.setOnFinished(event -> {
+                    if (activeBlankTransition == fadeOutBlack) {
+                        blackCoverPane.setVisible(false);
+                        blackCoverPane.setOpacity(1.0);
+                        activeBlankTransition = null;
+                        onViewChanged();
+                    }
+                });
+                activeBlankTransition = fadeOutBlack;
+                fadeOutBlack.play();
+            }
+        } else {
+            pane.setVisible(!isBlank);
+            pane1.setVisible(!isBlank);
+            blackCoverPane.setVisible(isBlank);
+            blackCoverPane.setOpacity(1.0);
+        }
         onViewChanged();
         onBlankChanged();
+    }
+
+    private void stopBlankTransition() {
+        if (activeBlankTransition != null) {
+            activeBlankTransition.stop();
+            activeBlankTransition = null;
+        }
+    }
+
+    private boolean isFadeEnabled() {
+        return projectionScreenSettings != null
+                && projectionScreenSettings.isFadeTransition()
+                && projectionScreenSettings.getFadeDurationMillisI() > 0;
+    }
+
+    private boolean canAnimateTransition(boolean animate) {
+        if (!animate || !isFadeEnabled() || isBlank) {
+            return false;
+        }
+        if (transitionStackPane == null || fadeOutImageView == null || foregroundPane == null) {
+            return false;
+        }
+        return transitionStackPane.getWidth() > 0 && transitionStackPane.getHeight() > 0;
+    }
+
+    private WritableImage captureTransitionSnapshot() {
+        if (transitionStackPane == null) {
+            return null;
+        }
+        double width = transitionStackPane.getWidth();
+        double height = transitionStackPane.getHeight();
+        if (width <= 0 || height <= 0) {
+            return null;
+        }
+        try {
+            double scaleX = 1.0;
+            double scaleY = 1.0;
+            if (scene != null && scene.getWindow() != null) {
+                scaleX = Math.max(1.0, scene.getWindow().getRenderScaleX());
+                scaleY = Math.max(1.0, scene.getWindow().getRenderScaleY());
+            }
+            SnapshotParameters params = new SnapshotParameters();
+            params.setFill(Color.TRANSPARENT);
+            if (scaleX != 1.0 || scaleY != 1.0) {
+                params.setTransform(Transform.scale(scaleX, scaleY));
+            }
+            params.setViewport(new Rectangle2D(0, 0, width * scaleX, height * scaleY));
+            return transitionStackPane.snapshot(params, null);
+        } catch (Exception e) {
+            LOG.warn("Failed to capture crossfade snapshot", e);
+            return null;
+        }
+    }
+
+    private void stopCrossfadeTransition() {
+        if (activeCrossfadeTransition != null) {
+            activeCrossfadeTransition.stop();
+            activeCrossfadeTransition = null;
+        }
+        if (fadeOutImageView != null) {
+            fadeOutImageView.setVisible(false);
+            fadeOutImageView.setImage(null);
+            fadeOutImageView.setOpacity(1.0);
+        }
+        if (foregroundPane != null) {
+            foregroundPane.setOpacity(1.0);
+        }
+    }
+
+    private void playCrossfade(WritableImage previousSnapshot) {
+        if (previousSnapshot == null || !isFadeEnabled()
+                || transitionStackPane == null || fadeOutImageView == null || foregroundPane == null) {
+            stopCrossfadeTransition();
+            return;
+        }
+        double width = transitionStackPane.getWidth();
+        double height = transitionStackPane.getHeight();
+        int durationMillis = projectionScreenSettings.getFadeDurationMillisI();
+        if (width <= 0 || height <= 0 || durationMillis <= 0) {
+            stopCrossfadeTransition();
+            return;
+        }
+        stopCrossfadeTransition();
+
+        fadeOutImageView.setImage(previousSnapshot);
+        fadeOutImageView.setFitWidth(width);
+        fadeOutImageView.setFitHeight(height);
+        fadeOutImageView.setLayoutX(0);
+        fadeOutImageView.setLayoutY(0);
+        fadeOutImageView.setOpacity(1.0);
+        fadeOutImageView.setVisible(true);
+
+        foregroundPane.setOpacity(0.0);
+
+        Duration duration = Duration.millis(durationMillis);
+        FadeTransition fadeOut = new FadeTransition(duration, fadeOutImageView);
+        fadeOut.setFromValue(1.0);
+        fadeOut.setToValue(0.0);
+        fadeOut.setInterpolator(Interpolator.EASE_BOTH);
+
+        FadeTransition fadeIn = new FadeTransition(duration, foregroundPane);
+        fadeIn.setFromValue(0.0);
+        fadeIn.setToValue(1.0);
+        fadeIn.setInterpolator(Interpolator.EASE_BOTH);
+
+        ParallelTransition parallelTransition = new ParallelTransition(fadeOut, fadeIn);
+        parallelTransition.setOnFinished(event -> {
+            if (activeCrossfadeTransition == parallelTransition) {
+                fadeOutImageView.setVisible(false);
+                fadeOutImageView.setImage(null);
+                fadeOutImageView.setOpacity(1.0);
+                foregroundPane.setOpacity(1.0);
+                activeCrossfadeTransition = null;
+            }
+        });
+        activeCrossfadeTransition = parallelTransition;
+        parallelTransition.play();
     }
 
     private void onBlankChanged() {
@@ -406,16 +589,17 @@ public class ProjectionScreenController {
         if (isLock) {
             return;
         }
+        stopCrossfadeTransition();
         initializeMargins();
         if (projectionType == ProjectionType.IMAGE) {
             if (fileImagePath != null) {
-                setImage(fileImagePath, projectionType, null);
+                setImageInternal(fileImagePath, projectionType, null, false);
             } else {
-                drawImage(this.lastImage, projectionType);
+                drawImageInternal(this.lastImage, projectionType, false);
             }
             return;
         }
-        setText5(activeText, projectionType, projectionData);
+        setText5(activeText, projectionType, projectionData, false);
         setBackGroundColor2();
         setProgressLineProperties();
         setProgressBarHeight();
@@ -507,20 +691,20 @@ public class ProjectionScreenController {
     }
 
     public void setText(String newText, ProjectionType projectionType, ProjectionData projectionData) {
-        setText5(newText, projectionType, projectionData);
+        setText5(newText, projectionType, projectionData, true);
     }
 
-    private void setText5(String newText, ProjectionType projectionType, ProjectionData projectionData) {
+    private void setText5(String newText, ProjectionType projectionType, ProjectionData projectionData, boolean animate) {
         if (projectionType == ProjectionType.SONG) {
-            setSongVerseProjection(projectionData, newText, projectionType);
+            setSongVerseProjection(projectionData, newText, projectionType, animate);
         } else if (projectionType == ProjectionType.BIBLE) {
-            setBibleVerseProjection(projectionData, newText, projectionType);
+            setBibleVerseProjection(projectionData, newText, projectionType, animate);
         } else {
-            setText3(newText, projectionType, projectionData);
+            setText3(newText, projectionType, projectionData, animate);
         }
     }
 
-    private void setSongVerseProjection(ProjectionData projectionData, String text, ProjectionType projectionType) {
+    private void setSongVerseProjection(ProjectionData projectionData, String text, ProjectionType projectionType, boolean animate) {
         if (projectionData != null) {
             List<SongVerseProjectionDTO> songVerseProjectionDTOS = null;
             ProjectionDTO projectionDTO = projectionData.getProjectionDTO();
@@ -533,7 +717,7 @@ public class ProjectionScreenController {
                 if (focusOnSongPart && !guideView) {
                     String focusedText = getFocusedText(songVerseProjectionDTOS);
                     if (!focusedText.isEmpty()) {
-                        setText3(focusedText, projectionType, projectionData);
+                        setText3(focusedText, projectionType, projectionData, animate);
                         return;
                     }
                 }
@@ -543,7 +727,7 @@ public class ProjectionScreenController {
                 }
             }
         }
-        setText3(text, projectionType, projectionData);
+        setText3(text, projectionType, projectionData, animate);
     }
 
     private static Bible getSelectedBible(ProjectionDTO projectionDTO, List<Bible> bibles) {
@@ -612,15 +796,15 @@ public class ProjectionScreenController {
         return preferred.isParallelSelected();
     }
 
-    private void setBibleVerseProjection(ProjectionData projectionData, String text, ProjectionType projectionType) {
+    private void setBibleVerseProjection(ProjectionData projectionData, String text, ProjectionType projectionType, boolean animate) {
         if (projectionData != null) {
             ProjectionDTO projectionDTO = projectionData.getProjectionDTO();
             if (projectionDTO != null) {
-                setText3(getTextFromProjectionDTO(projectionDTO, text), projectionType, projectionData);
+                setText3(getTextFromProjectionDTO(projectionDTO, text), projectionType, projectionData, animate);
                 return;
             }
         }
-        setText3(text, projectionType, projectionData);
+        setText3(text, projectionType, projectionData, animate);
     }
 
     private static String getWholeWithFocusedText(List<SongVerseProjectionDTO> songVerseProjectionDTOS, boolean guideView, boolean focusOnSongPart) {
@@ -667,7 +851,7 @@ public class ProjectionScreenController {
         return focusedText.toString();
     }
 
-    private void setText3(String newText, ProjectionType projectionType, ProjectionData projectionData) {
+    private void setText3(String newText, ProjectionType projectionType, ProjectionData projectionData, boolean animate) {
         if (!newText.equals(INITIAL_DOT_TEXT)) {
             this.setTextCalled = true;
         }
@@ -675,7 +859,7 @@ public class ProjectionScreenController {
             countDownTimerRunning = false;
         }
         incSetTextCounter();
-        Platform.runLater(() -> onMainThread_setText(newText, projectionType, projectionData));
+        Platform.runLater(() -> onMainThread_setText(newText, projectionType, projectionData, animate));
     }
 
     private synchronized void incSetTextCounter() {
@@ -687,17 +871,41 @@ public class ProjectionScreenController {
         return this.setTextCounter > 0;
     }
 
-    private void onMainThread_setText(String newText, ProjectionType projectionType, ProjectionData projectionData) {
+    private void onMainThread_setText(String newText, ProjectionType projectionType, ProjectionData projectionData, boolean animate) {
         try {
             if (decAndCheckSetTextCounter()) {
                 return;
             }
+            ProjectionType previousProjectionType = this.projectionType;
+            String previousActiveText = this.activeText;
+            boolean wasShowingMedia = canvas.isVisible() || mediaView.isVisible();
+            boolean isLockedOut = isLock && projectionType != ProjectionType.COUNTDOWN_TIMER_PROCESS;
+            ScreenProjectionAction screenProjectionAction = projectionScreenSettings.getScreenProjectionAction(projectionType);
+            boolean isCountdownTick = previousProjectionType == ProjectionType.COUNTDOWN_TIMER_PROCESS
+                    && projectionType == ProjectionType.COUNTDOWN_TIMER_PROCESS;
+            boolean isInitialDot = INITIAL_DOT_TEXT.equals(newText);
+            boolean isUnchangedText = !wasShowingMedia
+                    && Objects.equals(previousActiveText, newText)
+                    && previousProjectionType == projectionType;
+
+            boolean shouldFade = !isLockedOut
+                    && screenProjectionAction == ScreenProjectionAction.DISPLAY
+                    && !isCountdownTick
+                    && !isInitialDot
+                    && !isUnchangedText
+                    && canAnimateTransition(animate);
+
+            WritableImage snapshot = shouldFade ? captureTransitionSnapshot() : null;
+            if (!shouldFade && !isLockedOut && screenProjectionAction == ScreenProjectionAction.DISPLAY) {
+                stopCrossfadeTransition();
+            }
+
             hideImageIfNotImageTypeUnlessLocked(projectionType);
             this.projectionType = projectionType;
             activeText = newText;
             this.projectionData = projectionData;
             SessionAutosave.getInstance().notifySessionChanged();
-            if (isLock && projectionType != ProjectionType.COUNTDOWN_TIMER_PROCESS) {
+            if (isLockedOut) {
                 return;
             }
             handleSongNextSection(projectionType);
@@ -721,6 +929,10 @@ public class ProjectionScreenController {
                     } else if (textFlowSize < textFlow1Size) {
                         textFlow1.setSizeAndAlign(textFlowSize);
                     }
+                    if (shouldFade) {
+                        playCrossfade(snapshot);
+                    }
+                    onViewChanged();
                     return;
                 }
             }
@@ -733,6 +945,9 @@ public class ProjectionScreenController {
             textFlow.setTextAlignment(projectionScreenSettings.getTextAlignmentT());
             alignX();
             textFlow1.setText2("", 0, height);
+            if (shouldFade) {
+                playCrossfade(snapshot);
+            }
             onViewChanged();
         } catch (Exception e) {
             LOG.error(e.getMessage(), e);
@@ -1062,6 +1277,14 @@ public class ProjectionScreenController {
     }
 
     private void clear(ProjectionType projectionType) {
+        boolean hasVisibleContent = (activeText != null && !activeText.isEmpty())
+                || canvas.isVisible()
+                || mediaView.isVisible();
+        boolean shouldFade = hasVisibleContent && canAnimateTransition(true);
+        WritableImage snapshot = shouldFade ? captureTransitionSnapshot() : null;
+        if (!shouldFade) {
+            stopCrossfadeTransition();
+        }
         activeText = "";
         this.projectionType = projectionType;
         textFlow.setText2("", 0, 10);
@@ -1070,6 +1293,9 @@ public class ProjectionScreenController {
         progressBarHBox.setVisible(false);
         hideCanvas();
         handleSongNextSection(projectionType);
+        if (shouldFade) {
+            playCrossfade(snapshot);
+        }
         onViewChanged();
         stopCountDownTimer();
     }
@@ -1263,15 +1489,15 @@ public class ProjectionScreenController {
         if (contextProjectionType == ProjectionType.IMAGE) {
             if (contextFileImagePath != null) {
                 // Use fileImagePath if available
-                setImage(contextFileImagePath, contextProjectionType, null);
+                setImageInternal(contextFileImagePath, contextProjectionType, null, false);
             } else if (contextLastImage != null) {
                 // Use lastImage if available
-                drawImage(contextLastImage, contextProjectionType);
+                drawImageInternal(contextLastImage, contextProjectionType, false);
             }
         } else {
             // For text-based projections
             if (contextText != null && contextProjectionType != null) {
-                setText(contextText, contextProjectionType, contextProjectionData);
+                setText5(contextText, contextProjectionType, contextProjectionData, false);
             }
         }
     }
@@ -1476,7 +1702,7 @@ public class ProjectionScreenController {
     }
 
     public void loadEmpty() {
-        setText("", projectionType, projectionData);
+        setText5("", projectionType, projectionData, false);
         setBackGroundColor();
     }
 
@@ -1505,6 +1731,8 @@ public class ProjectionScreenController {
         if (countDownTimerThread != null) {
             countDownTimerThread.interrupt();
         }
+        stopCrossfadeTransition();
+        stopBlankTransition();
         stopMediaPlayer(); // Stop and dispose MediaPlayer
         // Shutdown executor service and wait for tasks to complete
         if (executorService != null) {
@@ -1834,18 +2062,22 @@ public class ProjectionScreenController {
     }
 
     public void setImage(String fileImagePath, ProjectionType projectionType, String nextFileImagePath) {
+        setImageInternal(fileImagePath, projectionType, nextFileImagePath, true);
+    }
+
+    private void setImageInternal(String fileImagePath, ProjectionType projectionType, String nextFileImagePath, boolean animate) {
         this.projectionType = projectionType;
         this.fileImagePath = fileImagePath;
         this.lastImage = null;
         if (!handleByProjectionScreenSettingsAction()) {
-            setImageMain(nextFileImagePath);
+            setImageMain(nextFileImagePath, animate);
         }
     }
 
-    private void setImageMain(String nextFileImagePath) {
+    private void setImageMain(String nextFileImagePath, boolean animate) {
         try {
             ExecutorService executorService = getExecutorService();
-            BackgroundTask backgroundTask = new BackgroundTask();
+            BackgroundTask backgroundTask = new BackgroundTask(animate);
             executorService.submit(backgroundTask);
             if (nextFileImagePath != null) {
                 executorService.submit(() -> {
@@ -1966,16 +2198,26 @@ public class ProjectionScreenController {
 
     public class BackgroundTask implements Runnable {
 
+        private final boolean animate;
+
+        public BackgroundTask() {
+            this(true);
+        }
+
+        public BackgroundTask(boolean animate) {
+            this.animate = animate;
+        }
+
         @Override
         public void run() {
             try {
                 String path = ProjectionScreenController.this.fileImagePath;
                 if (isMediaFile(path)) {
-                    handleMediaFile(path);
+                    handleMediaFile(path, animate);
                 } else if (isPdfFile(path)) {
-                    handlePdfFile(path);
+                    handlePdfFile(path, animate);
                 } else {
-                    handleImage(path);
+                    handleImage(path, animate);
                 }
             } catch (Exception e) {
                 LOG.error(e.getMessage(), e);
@@ -1983,12 +2225,12 @@ public class ProjectionScreenController {
         }
     }
 
-    private void handleMediaFile(String path) {
+    private void handleMediaFile(String path, boolean animate) {
         // MediaPlayer operations must be on JavaFX Application Thread
-        Platform.runLater(() -> playVideo(path));
+        Platform.runLater(() -> playVideo(path, animate));
     }
 
-    private void handlePdfFile(String filePath) {
+    private void handlePdfFile(String filePath, boolean animate) {
         try {
             if (isLock) {
                 return;
@@ -1998,7 +2240,7 @@ public class ProjectionScreenController {
             float dpi = getDpiByMaxScreenSize();
             Image pdfImage = PdfService.getInstance().renderCurrentPageAsImage(filePath, dpi);
             if (pdfImage != null) {
-                drawImageAndNotifyListeners(pdfImage);
+                drawImageAndNotifyListeners(pdfImage, animate);
             }
         } catch (Exception e) {
             LOG.error("Error handling PDF file: {}", filePath, e);
@@ -2017,16 +2259,16 @@ public class ProjectionScreenController {
         }
     }
 
-    private void handleImage(String fileImagePath) {
+    private void handleImage(String fileImagePath, boolean animate) {
         Image image = getImageForProjectorScreenController(fileImagePath);
         if (isLock) {
             return; // load remains before this, to be eager
         }
-        drawImageAndNotifyListeners(image);
+        drawImageAndNotifyListeners(image, animate);
     }
 
-    private void drawImageAndNotifyListeners(Image image) {
-        drawAnImageOnCanvas(image);
+    private void drawImageAndNotifyListeners(Image image, boolean animate) {
+        drawAnImageOnCanvas(image, animate);
         callOnImageListeners(image);
     }
 
@@ -2042,29 +2284,64 @@ public class ProjectionScreenController {
     }
 
     public void drawImage(Image image, ProjectionType projectionType) {
+        drawImageInternal(image, projectionType, true);
+    }
+
+    private void drawImageInternal(Image image, ProjectionType projectionType, boolean animate) {
         this.projectionType = projectionType;
         this.lastImage = image;
         this.fileImagePath = null;
         if (isLock) {
             return;
         }
-        drawAnImageOnCanvas(image);
+        drawAnImageOnCanvas(image, animate);
     }
 
-    private void drawAnImageOnCanvas(Image image) {
+    private void drawAnImageOnCanvas(Image image, boolean animate) {
         if (image == null) {
             return;
         }
-        loadEmpty();
+        this.image = image; // if we need to make adjustments later
+        this.lastImage = image; // needed to add so newly connected over network would receive correctly the last image
+        Runnable drawTask = () -> drawAnImageOnCanvasOnFxThread(image, animate);
+        if (Platform.isFxApplicationThread()) {
+            drawTask.run();
+        } else {
+            Platform.runLater(drawTask);
+        }
+    }
+
+    private void drawAnImageOnCanvasOnFxThread(Image image, boolean animate) {
+        if (isLock) {
+            return;
+        }
+        boolean shouldFade = canAnimateTransition(animate);
+        WritableImage snapshot = shouldFade ? captureTransitionSnapshot() : null;
+        if (!shouldFade) {
+            stopCrossfadeTransition();
+        }
+        clearTextForMediaDisplay();
         double width = contentPane.getWidth();
         double height = contentPane.getHeight();
         canvas.setWidth(width);
         canvas.setHeight(height);
         clearCanvas(canvas);
-        this.image = image; // if we need to make adjustments later
-        this.lastImage = image; // needed to add so newly connected over network would receive correctly the last image
         drawImageOnCanvasColorAdjustments(image, canvas);
         setImageComponentVisibility(true);
+        setBackgroundBySettings();
+        if (shouldFade) {
+            playCrossfade(snapshot);
+        }
+    }
+
+    private void clearTextForMediaDisplay() {
+        activeText = "";
+        countDownTimerRunning = false;
+        textFlow.setText2("", 0, 10);
+        textFlow1.setText2("", 0, 10);
+        progressLine.setVisible(false);
+        handleSongNextSection(projectionType);
+        handleSongProgressBar(projectionType);
     }
 
     private void setImageComponentVisibility(boolean isCanvas) {
@@ -2078,7 +2355,7 @@ public class ProjectionScreenController {
         }
     }
 
-    private void playVideo(String path) {
+    private void playVideo(String path, boolean animate) {
         if (isLock) {
             return;
         }
@@ -2086,7 +2363,12 @@ public class ProjectionScreenController {
         if (!videoFile.exists()) {
             return;
         }
-        loadEmpty();
+        boolean shouldFade = canAnimateTransition(animate);
+        WritableImage snapshot = shouldFade ? captureTransitionSnapshot() : null;
+        if (!shouldFade) {
+            stopCrossfadeTransition();
+        }
+        clearTextForMediaDisplay();
         double width = contentPane.getWidth();
         double height = contentPane.getHeight();
         mediaView.setFitWidth(width);
@@ -2107,6 +2389,10 @@ public class ProjectionScreenController {
         // Don't auto-play - video will start when play button is pressed in VideoViewerController
         // The playVideoOnAllScreens() method will be called to start playback
         setImageComponentVisibility(false);
+        setBackgroundBySettings();
+        if (shouldFade) {
+            playCrossfade(snapshot);
+        }
     }
 
     private MediaPlayer getMediaPlayer(Media media) {
@@ -2206,14 +2492,14 @@ public class ProjectionScreenController {
     public void nextPdfPage() {
         if (isPdfFile(fileImagePath)) {
             PdfService.getInstance().nextPage(fileImagePath);
-            handlePdfFile(fileImagePath);
+            handlePdfFile(fileImagePath, true);
         }
     }
 
     public void previousPdfPage() {
         if (isPdfFile(fileImagePath)) {
             PdfService.getInstance().previousPage(fileImagePath);
-            handlePdfFile(fileImagePath);
+            handlePdfFile(fileImagePath, true);
         }
     }
 

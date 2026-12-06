@@ -37,7 +37,9 @@ import projector.ui.ResetButton;
 import java.util.function.DoubleConsumer;
 
 import static projector.controller.SettingsController.addFonts;
+import static projector.controller.SettingsController.commitSpinnerOnFocusLost;
 import static projector.controller.SettingsController.getDoubleFromTextField;
+import static projector.controller.SettingsController.getFadeDurationFactory;
 import static projector.controller.SettingsController.getFontWeightByString;
 import static projector.controller.SettingsController.getProgressLineSpinnerValueFactory;
 import static projector.controller.SettingsController.getStrokeSizeFactory;
@@ -114,6 +116,10 @@ public class ProjectionScreenSettingsController {
     public Slider progressBarHeightSlider;
     public CheckBox nextSectionCheckbox;
     public Slider nextSectionHeightSlider;
+    public CheckBox fadeTransitionCheckbox;
+    public ResetButton fadeTransitionCheckboxReset;
+    public Spinner<Integer> fadeDurationSpinner;
+    public ResetButton fadeDurationSpinnerReset;
     private Stage stage;
     private ProjectionScreenSettings projectionScreenSettings;
     private ProjectionScreenSettings projectionScreenSettingsModel;
@@ -124,6 +130,10 @@ public class ProjectionScreenSettingsController {
     }
 
     public void onSaveButtonAction() {
+        try {
+            fadeDurationSpinner.commitValue();
+        } catch (Exception ignored) {
+        }
         projectionScreenSettings.setMaxFont(projectionScreenSettingsModel.getMaxFont());
         projectionScreenSettings.setBreakLines(projectionScreenSettingsModel.getBreakLines());
         projectionScreenSettings.setBreakAfter(projectionScreenSettingsModel.getBreakAfter());
@@ -155,6 +165,8 @@ public class ProjectionScreenSettingsController {
         projectionScreenSettings.setProgressBarHeight(projectionScreenSettingsModel.getProgressBarHeight());
         projectionScreenSettings.setNextSection(projectionScreenSettingsModel.getNextSection());
         projectionScreenSettings.setNextSectionHeight(projectionScreenSettingsModel.getNextSectionHeight());
+        projectionScreenSettings.setFadeTransition(projectionScreenSettingsModel.getFadeTransition());
+        projectionScreenSettings.setFadeDurationMillis(projectionScreenSettingsModel.getFadeDurationMillis());
         projectionScreenSettings.setName(projectionScreenSettingsModel.getName_());
         projectionScreenSettings.save();
         projectionScreenHolder.onNameChanged();
@@ -214,6 +226,8 @@ public class ProjectionScreenSettingsController {
         initializeFontListView(settings);
         initializeProgressBar();
         initializeNextSection();
+        initializeFadeTransition(settings);
+        initializeFadeDuration(settings);
         showSongSecondTextCheckBox.setSelected(projectionScreenSettings.isShowSongSecondText());
         songSecondTextColorPicker.setValue(projectionScreenSettings.getSongSecondTextColor());
         projectionScreenSettingsModel.setOnChangedListener(this::updatePreview);
@@ -642,6 +656,47 @@ public class ProjectionScreenSettingsController {
             projectionScreenSettingsModel.setStrokeSize(newValue);
             setStrokeSizeResetVisibility();
         });
+    }
+
+    private void initializeFadeTransition(Settings settings) {
+        boolean fadeEnabled = projectionScreenSettings.isFadeTransition();
+        fadeTransitionCheckbox.setSelected(fadeEnabled);
+        fadeDurationSpinner.setDisable(!fadeEnabled);
+        setFadeTransitionResetVisibility();
+        fadeTransitionCheckboxReset.setOnAction2(event -> {
+            fadeTransitionCheckbox.setSelected(settings.isFadeTransition());
+            projectionScreenSettingsModel.setFadeTransition(null);
+        });
+        fadeTransitionCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> {
+            projectionScreenSettingsModel.setFadeTransition(newValue);
+            fadeDurationSpinner.setDisable(!newValue);
+            setFadeTransitionResetVisibility();
+        });
+    }
+
+    private void setFadeTransitionResetVisibility() {
+        fadeTransitionCheckboxReset.setVisible(projectionScreenSettingsModel.getFadeTransition() != null);
+    }
+
+    private void initializeFadeDuration(Settings settings) {
+        SpinnerValueFactory.IntegerSpinnerValueFactory fadeDurationFactory = getFadeDurationFactory(projectionScreenSettings.getFadeDurationMillisI());
+        fadeDurationSpinner.setValueFactory(fadeDurationFactory);
+        commitSpinnerOnFocusLost(fadeDurationSpinner);
+        setFadeDurationResetVisibility();
+        fadeDurationSpinnerReset.setOnAction2(event -> {
+            fadeDurationFactory.setValue(settings.getFadeDurationMillis());
+            projectionScreenSettingsModel.setFadeDurationMillis(null);
+        });
+        fadeDurationSpinner.valueProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null) {
+                projectionScreenSettingsModel.setFadeDurationMillis(newValue);
+                setFadeDurationResetVisibility();
+            }
+        });
+    }
+
+    private void setFadeDurationResetVisibility() {
+        fadeDurationSpinnerReset.setVisible(projectionScreenSettingsModel.getFadeDurationMillis() != null);
     }
 
     private void initializeStrokeTypeComboBox(Settings settings) {

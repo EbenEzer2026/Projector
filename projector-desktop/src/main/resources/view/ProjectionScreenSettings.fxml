@@ -73,6 +73,8 @@
                                             vgrow="SOMETIMES"/>
                             <RowConstraints maxHeight="-Infinity" minHeight="-Infinity" prefHeight="40.0"
                                             vgrow="SOMETIMES"/>
+                            <RowConstraints maxHeight="-Infinity" minHeight="-Infinity" prefHeight="40.0"
+                                            vgrow="SOMETIMES"/>
                             <RowConstraints maxHeight="677.0" minHeight="100.0" prefHeight="677.0" vgrow="SOMETIMES"/>
                         </rowConstraints>
                         <padding>
@@ -258,11 +260,21 @@
                             <ColorPicker fx:id="songSecondTextColorPicker" prefHeight="31.0" prefWidth="136.0"/>
                             <ResetButton fx:id="songSecondTextColorPickerReset"/>
                         </HBox>
-                        <HBox alignment="CENTER_LEFT" spacing="14.0" GridPane.columnIndex="1" GridPane.rowIndex="20">
+                        <HBox alignment="CENTER_LEFT" spacing="4.0" GridPane.rowIndex="20">
+                            <CheckBox fx:id="fadeTransitionCheckbox" mnemonicParsing="false" prefHeight="23.0"
+                                      text="%Fade transition"/>
+                            <ResetButton fx:id="fadeTransitionCheckboxReset"/>
+                        </HBox>
+                        <HBox alignment="CENTER_LEFT" spacing="10.0" GridPane.columnIndex="1" GridPane.rowIndex="20">
+                            <Label text="%Fade duration (ms)"/>
+                            <Spinner fx:id="fadeDurationSpinner" editable="true" prefHeight="31.0" prefWidth="95.0"/>
+                            <ResetButton fx:id="fadeDurationSpinnerReset"/>
+                        </HBox>
+                        <HBox alignment="CENTER_LEFT" spacing="14.0" GridPane.columnIndex="1" GridPane.rowIndex="21">
                             <ListView fx:id="fontListView" prefHeight="163.0" prefWidth="438.0"/>
                             <ResetButton fx:id="fontListViewReset"/>
                         </HBox>
-                        <Label text="%Font" GridPane.rowIndex="20"/>
+                        <Label text="%Font" GridPane.rowIndex="21"/>
                     </GridPane>
                 </left>
             </BorderPane>

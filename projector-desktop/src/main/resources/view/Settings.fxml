@@ -256,6 +256,12 @@
                                 </HBox.margin>
                             </CheckBox>
                         </HBox>
+                        <CheckBox fx:id="fadeTransitionCheckBox" mnemonicParsing="false" text="%Fade transition"
+                                  GridPane.rowIndex="27"/>
+                        <HBox alignment="CENTER_LEFT" spacing="10.0" GridPane.columnIndex="1" GridPane.rowIndex="27">
+                            <Label text="%Fade duration (ms)"/>
+                            <Spinner fx:id="fadeDurationSpinner" editable="true" prefHeight="31.0" prefWidth="95.0"/>
+                        </HBox>
                         <BorderPane prefHeight="200.0" prefWidth="200.0" GridPane.columnSpan="2" GridPane.rowIndex="29">
                             <center>
                                 <HBox alignment="CENTER_LEFT">

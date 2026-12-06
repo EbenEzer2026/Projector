@@ -69,6 +69,8 @@ public class SettingsController {
     public NumberTextField bottomMarginTextField;
     public NumberTextField leftMarginTextField;
     public CheckBox asPaddingCheckbox;
+    public CheckBox fadeTransitionCheckBox;
+    public Spinner<Integer> fadeDurationSpinner;
     @FXML
     private ColorPicker songSecondTextColorPicker;
     @FXML
@@ -267,6 +269,7 @@ public class SettingsController {
         strokeSizeSpinner.setValueFactory(getStrokeSizeFactory(settings.getStrokeSize()));
         initializeStrokeTypeComboBox_(strokeTypeComboBox, settings.getStrokeType());
         initializeAlignmentComponents();
+        initializeFadeComponents();
         switch (settings.getSceneStyleFile()) {
             case "application.css" -> appearanceComboBox.getSelectionModel().select(0);
             case "applicationDark.css" -> appearanceComboBox.getSelectionModel().select(1);
@@ -297,6 +300,31 @@ public class SettingsController {
     private void initializeTextAlignmentComboBox() {
         textAlignmentComboBox.getItems().addAll(PTextAlignment.values());
         textAlignmentComboBox.getSelectionModel().select(settings.getTextAlignment());
+    }
+
+    private void initializeFadeComponents() {
+        boolean fadeEnabled = settings.isFadeTransition();
+        fadeTransitionCheckBox.setSelected(fadeEnabled);
+        fadeDurationSpinner.setValueFactory(getFadeDurationFactory(settings.getFadeDurationMillis()));
+        fadeDurationSpinner.setDisable(!fadeEnabled);
+        commitSpinnerOnFocusLost(fadeDurationSpinner);
+        fadeTransitionCheckBox.selectedProperty().addListener((observable, oldValue, newValue) -> fadeDurationSpinner.setDisable(!newValue));
+    }
+
+    public static SpinnerValueFactory.IntegerSpinnerValueFactory getFadeDurationFactory(int initialValue) {
+        int clamped = Math.max(50, Math.min(5000, initialValue));
+        return new SpinnerValueFactory.IntegerSpinnerValueFactory(50, 5000, clamped, 50);
+    }
+
+    public static void commitSpinnerOnFocusLost(Spinner<Integer> spinner) {
+        spinner.focusedProperty().addListener((observable, oldValue, newValue) -> {
+            if (!newValue) {
+                try {
+                    spinner.commitValue();
+                } catch (Exception ignored) {
+                }
+            }
+        });
     }
 
     public static SpinnerValueFactory.DoubleSpinnerValueFactory getStrokeSizeFactory(double initialValue) {
@@ -428,6 +456,15 @@ public class SettingsController {
         settings.setBottomMargin(getDoubleFromTextField(bottomMarginTextField));
         settings.setLeftMargin(getDoubleFromTextField(leftMarginTextField));
         settings.setAsPadding(asPaddingCheckbox.isSelected());
+        settings.setFadeTransition(fadeTransitionCheckBox.isSelected());
+        try {
+            fadeDurationSpinner.commitValue();
+        } catch (Exception ignored) {
+        }
+        Integer fadeDuration = fadeDurationSpinner.getValue();
+        if (fadeDuration != null) {
+            settings.setFadeDurationMillis(fadeDuration);
+        }
     }
 
     public static double getDoubleFromTextField(TextField textField) {
@@ -463,6 +500,7 @@ public class SettingsController {
         checkBoxes.add(referenceVerseSorting);
         checkBoxes.add(bibleShortNameCheckBox);
         checkBoxes.add(asPaddingCheckbox);
+        checkBoxes.add(fadeTransitionCheckBox);
         for (CheckBox checkBox : checkBoxes) {
             checkBox.selectedProperty().addListener(booleanChangeListener);
         }
@@ -492,6 +530,7 @@ public class SettingsController {
         textAlignmentComboBox.valueProperty().addListener(pTextAlignmentChangeListener);
         ChangeListener<Integer> integerChangeListener = (observable, oldValue, newValue) -> onChanged();
         progressLineThicknessSpinner.valueProperty().addListener(integerChangeListener);
+        fadeDurationSpinner.valueProperty().addListener(integerChangeListener);
 
         List<TextField> textFields = new ArrayList<>();
         textFields.add(topMarginTextField);

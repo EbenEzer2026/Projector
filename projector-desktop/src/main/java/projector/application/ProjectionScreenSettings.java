@@ -106,6 +106,10 @@ public class ProjectionScreenSettings {
     @Expose
     private Boolean asPadding;
     @Expose
+    private Boolean fadeTransition;
+    @Expose
+    private Integer fadeDurationMillis;
+    @Expose
     private Boolean focusOnSongPart;
     @Expose
     private Boolean progressBar;
@@ -173,6 +177,8 @@ public class ProjectionScreenSettings {
         this.bottomMargin = projectionScreenSettings.bottomMargin;
         this.leftMargin = projectionScreenSettings.leftMargin;
         this.asPadding = projectionScreenSettings.asPadding;
+        this.fadeTransition = projectionScreenSettings.fadeTransition;
+        this.fadeDurationMillis = projectionScreenSettings.fadeDurationMillis;
         this.focusOnSongPart = projectionScreenSettings.focusOnSongPart;
         this.progressBar = projectionScreenSettings.progressBar;
         this.progressBarHeight = projectionScreenSettings.progressBarHeight;
@@ -398,6 +404,9 @@ public class ProjectionScreenSettings {
             this.rightMargin = fromJson.rightMargin;
             this.bottomMargin = fromJson.bottomMargin;
             this.leftMargin = fromJson.leftMargin;
+            this.asPadding = fromJson.asPadding;
+            this.fadeTransition = fromJson.fadeTransition;
+            this.fadeDurationMillis = fromJson.fadeDurationMillis;
             this.focusOnSongPart = fromJson.focusOnSongPart;
             this.progressBar = fromJson.progressBar;
             this.progressBarHeight = fromJson.progressBarHeight;
@@ -1070,5 +1079,41 @@ public class ProjectionScreenSettings {
 
     public boolean isFocusOnSongPart() {
         return focusOnSongPart != null && focusOnSongPart;
+    }
+
+    public Boolean getFadeTransition() {
+        if (fadeTransition == null && useGlobalSettings) {
+            return settings.isFadeTransition();
+        }
+        return fadeTransition;
+    }
+
+    public boolean isFadeTransition() {
+        return isaBoolean(getFadeTransition());
+    }
+
+    public void setFadeTransition(Boolean fadeTransition) {
+        this.fadeTransition = fadeTransition;
+        onChanged();
+    }
+
+    public Integer getFadeDurationMillis() {
+        if (fadeDurationMillis == null && useGlobalSettings) {
+            return settings.getFadeDurationMillis();
+        }
+        return fadeDurationMillis;
+    }
+
+    public int getFadeDurationMillisI() {
+        Integer value = getFadeDurationMillis();
+        if (value == null) {
+            return settings.getFadeDurationMillis();
+        }
+        return Math.max(0, value);
+    }
+
+    public void setFadeDurationMillis(Integer fadeDurationMillis) {
+        this.fadeDurationMillis = fadeDurationMillis == null ? null : Math.max(0, fadeDurationMillis);
+        onChanged();
     }
 }
