@@ -110,6 +110,8 @@ public class ProjectionScreenSettings {
     @Expose
     private Integer fadeDurationMillis;
     @Expose
+    private Boolean showSongEndingStars;
+    @Expose
     private Boolean focusOnSongPart;
     @Expose
     private Boolean progressBar;
@@ -179,6 +181,7 @@ public class ProjectionScreenSettings {
         this.asPadding = projectionScreenSettings.asPadding;
         this.fadeTransition = projectionScreenSettings.fadeTransition;
         this.fadeDurationMillis = projectionScreenSettings.fadeDurationMillis;
+        this.showSongEndingStars = projectionScreenSettings.showSongEndingStars;
         this.focusOnSongPart = projectionScreenSettings.focusOnSongPart;
         this.progressBar = projectionScreenSettings.progressBar;
         this.progressBarHeight = projectionScreenSettings.progressBarHeight;
@@ -407,6 +410,7 @@ public class ProjectionScreenSettings {
             this.asPadding = fromJson.asPadding;
             this.fadeTransition = fromJson.fadeTransition;
             this.fadeDurationMillis = fromJson.fadeDurationMillis;
+            this.showSongEndingStars = fromJson.showSongEndingStars;
             this.focusOnSongPart = fromJson.focusOnSongPart;
             this.progressBar = fromJson.progressBar;
             this.progressBarHeight = fromJson.progressBarHeight;
@@ -1114,6 +1118,22 @@ public class ProjectionScreenSettings {
 
     public void setFadeDurationMillis(Integer fadeDurationMillis) {
         this.fadeDurationMillis = fadeDurationMillis == null ? null : Math.max(0, fadeDurationMillis);
+        onChanged();
+    }
+
+    public Boolean getShowSongEndingStars() {
+        if (showSongEndingStars == null && useGlobalSettings) {
+            return settings.isShowSongEndingStars();
+        }
+        return showSongEndingStars;
+    }
+
+    public boolean isShowSongEndingStars() {
+        return isaBoolean(getShowSongEndingStars());
+    }
+
+    public void setShowSongEndingStars(Boolean showSongEndingStars) {
+        this.showSongEndingStars = showSongEndingStars;
         onChanged();
     }
 }

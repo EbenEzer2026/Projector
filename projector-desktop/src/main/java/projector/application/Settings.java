@@ -111,6 +111,7 @@ public class Settings {
     private boolean asPadding = true;
     private boolean fadeTransition = false;
     private int fadeDurationMillis = 300;
+    private boolean showSongEndingStars = false;
 
     protected Settings() {
         load();
@@ -349,6 +350,7 @@ public class Settings {
             writeBooleanToFile(bw, asPadding, "asPadding");
             writeBooleanToFile(bw, fadeTransition, "fadeTransition");
             writeIntToFile(bw, "fadeDurationMillis", fadeDurationMillis);
+            writeBooleanToFile(bw, showSongEndingStars, "showSongEndingStars");
             bw.close();
         } catch (IOException e) {
             LOG.warn("There is some error on settings save!", e);
@@ -529,6 +531,7 @@ public class Settings {
             asPadding = getABoolean(br, asPadding);
             fadeTransition = getABoolean(br, fadeTransition);
             fadeDurationMillis = Math.max(0, getIntFromFile(br, fadeDurationMillis));
+            showSongEndingStars = getABoolean(br, showSongEndingStars);
             br.close();
         } catch (IOException | NullPointerException | IllegalArgumentException e) {
             try {
@@ -1111,5 +1114,13 @@ public class Settings {
 
     public void setFadeDurationMillis(int fadeDurationMillis) {
         this.fadeDurationMillis = Math.max(0, fadeDurationMillis);
+    }
+
+    public boolean isShowSongEndingStars() {
+        return showSongEndingStars;
+    }
+
+    public void setShowSongEndingStars(boolean showSongEndingStars) {
+        this.showSongEndingStars = showSongEndingStars;
     }
 }

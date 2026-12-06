@@ -941,7 +941,15 @@ public class ProjectionScreenController {
             } else {
                 progressLine.setVisible(false);
             }
-            textFlow.setText2(newText, width, height);
+            String displayText = newText;
+            if (projectionType == ProjectionType.SONG
+                    && projectionScreenSettings.isShowSongEndingStars()
+                    && isLastSongVersePart(projectionData)
+                    && displayText != null
+                    && !displayText.trim().isEmpty()) {
+                displayText = displayText + "\n*   *   *";
+            }
+            textFlow.setText2(displayText, width, height);
             textFlow.setTextAlignment(projectionScreenSettings.getTextAlignmentT());
             alignX();
             textFlow1.setText2("", 0, height);
@@ -952,6 +960,32 @@ public class ProjectionScreenController {
         } catch (Exception e) {
             LOG.error(e.getMessage(), e);
         }
+    }
+
+    private boolean isLastSongVersePart(ProjectionData projectionData) {
+        if (projectionData == null) {
+            return false;
+        }
+        Song song = projectionData.getSong();
+        if (song == null) {
+            return false;
+        }
+        List<SongVerseHolder> songVerseHolders = song.getSongVerseHolders();
+        if (songVerseHolders == null || songVerseHolders.isEmpty()) {
+            return false;
+        }
+        SongVersePartTextFlow lastPart = null;
+        for (int i = songVerseHolders.size() - 1; i >= 0; --i) {
+            SongVerseHolder holder = songVerseHolders.get(i);
+            if (holder != null) {
+                List<SongVersePartTextFlow> parts = holder.getSongVersePartTextFlows();
+                if (parts != null && !parts.isEmpty()) {
+                    lastPart = parts.get(parts.size() - 1);
+                    break;
+                }
+            }
+        }
+        return lastPart != null && lastPart.isSelected();
     }
 
     private Song getSong() {

@@ -71,6 +71,7 @@ public class SettingsController {
     public CheckBox asPaddingCheckbox;
     public CheckBox fadeTransitionCheckBox;
     public Spinner<Integer> fadeDurationSpinner;
+    public CheckBox showSongEndingStarsCheckBox;
     @FXML
     private ColorPicker songSecondTextColorPicker;
     @FXML
@@ -261,6 +262,7 @@ public class SettingsController {
         connectToSharedAutomaticallyCheckbox.setSelected(settings.isConnectToSharedAutomatically());
         showSongSecondTextCheckBox.setSelected(settings.isShowSongSecondText());
         songSecondTextColorPicker.setValue(settings.getSongSecondTextColor());
+        showSongEndingStarsCheckBox.setSelected(settings.isShowSongEndingStars());
         strokeCheckbox.setSelected(settings.isStrokeFont());
         Tooltip tooltip = new Tooltip("It can be slow!");
         tooltip.setShowDelay(Duration.millis(50));
@@ -444,6 +446,7 @@ public class SettingsController {
         settings.setConnectToSharedAutomatically(connectToSharedAutomaticallyCheckbox.isSelected());
         settings.setShowSongSecondText(showSongSecondTextCheckBox.isSelected());
         settings.setSongSecondTextColor(songSecondTextColorPicker.getValue());
+        settings.setShowSongEndingStars(showSongEndingStarsCheckBox.isSelected());
         settings.setStrokeFont(strokeCheckbox.isSelected());
         settings.setStrokeColor(strokeColorPicker.getValue());
         settings.setStrokeSize(strokeSizeSpinner.getValue());
@@ -501,6 +504,7 @@ public class SettingsController {
         checkBoxes.add(bibleShortNameCheckBox);
         checkBoxes.add(asPaddingCheckbox);
         checkBoxes.add(fadeTransitionCheckBox);
+        checkBoxes.add(showSongEndingStarsCheckBox);
         for (CheckBox checkBox : checkBoxes) {
             checkBox.selectedProperty().addListener(booleanChangeListener);
         }

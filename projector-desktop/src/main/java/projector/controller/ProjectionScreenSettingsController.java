@@ -120,6 +120,8 @@ public class ProjectionScreenSettingsController {
     public ResetButton fadeTransitionCheckboxReset;
     public Spinner<Integer> fadeDurationSpinner;
     public ResetButton fadeDurationSpinnerReset;
+    public CheckBox showSongEndingStarsCheckbox;
+    public ResetButton showSongEndingStarsCheckboxReset;
     private Stage stage;
     private ProjectionScreenSettings projectionScreenSettings;
     private ProjectionScreenSettings projectionScreenSettingsModel;
@@ -167,6 +169,7 @@ public class ProjectionScreenSettingsController {
         projectionScreenSettings.setNextSectionHeight(projectionScreenSettingsModel.getNextSectionHeight());
         projectionScreenSettings.setFadeTransition(projectionScreenSettingsModel.getFadeTransition());
         projectionScreenSettings.setFadeDurationMillis(projectionScreenSettingsModel.getFadeDurationMillis());
+        projectionScreenSettings.setShowSongEndingStars(projectionScreenSettingsModel.getShowSongEndingStars());
         projectionScreenSettings.setName(projectionScreenSettingsModel.getName_());
         projectionScreenSettings.save();
         projectionScreenHolder.onNameChanged();
@@ -228,6 +231,7 @@ public class ProjectionScreenSettingsController {
         initializeNextSection();
         initializeFadeTransition(settings);
         initializeFadeDuration(settings);
+        initializeShowSongEndingStars(settings);
         showSongSecondTextCheckBox.setSelected(projectionScreenSettings.isShowSongSecondText());
         songSecondTextColorPicker.setValue(projectionScreenSettings.getSongSecondTextColor());
         projectionScreenSettingsModel.setOnChangedListener(this::updatePreview);
@@ -697,6 +701,23 @@ public class ProjectionScreenSettingsController {
 
     private void setFadeDurationResetVisibility() {
         fadeDurationSpinnerReset.setVisible(projectionScreenSettingsModel.getFadeDurationMillis() != null);
+    }
+
+    private void initializeShowSongEndingStars(Settings settings) {
+        showSongEndingStarsCheckbox.setSelected(projectionScreenSettings.isShowSongEndingStars());
+        setShowSongEndingStarsResetVisibility();
+        showSongEndingStarsCheckboxReset.setOnAction2(event -> {
+            showSongEndingStarsCheckbox.setSelected(settings.isShowSongEndingStars());
+            projectionScreenSettingsModel.setShowSongEndingStars(null);
+        });
+        showSongEndingStarsCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> {
+            projectionScreenSettingsModel.setShowSongEndingStars(newValue);
+            setShowSongEndingStarsResetVisibility();
+        });
+    }
+
+    private void setShowSongEndingStarsResetVisibility() {
+        showSongEndingStarsCheckboxReset.setVisible(projectionScreenSettingsModel.getShowSongEndingStars() != null);
     }
 
     private void initializeStrokeTypeComboBox(Settings settings) {

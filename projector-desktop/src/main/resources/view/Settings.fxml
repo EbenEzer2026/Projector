@@ -123,6 +123,8 @@
                                   text="%Show song second text" GridPane.rowIndex="21"/>
                         <ColorPicker fx:id="songSecondTextColorPicker" prefHeight="31.0" prefWidth="136.0"
                                      GridPane.columnIndex="1" GridPane.rowIndex="21"/>
+                        <CheckBox fx:id="showSongEndingStarsCheckBox" mnemonicParsing="false"
+                                  text="%Show song ending stars" GridPane.rowIndex="22"/>
                         <CheckBox fx:id="fastModeCheckBox" mnemonicParsing="false" prefHeight="21.0" prefWidth="137.0"
                                   text="%Fast mode" GridPane.rowIndex="17"/>
                         <CheckBox fx:id="showReferenceOnlyCheckBox" mnemonicParsing="false" text="%Show reference only"
